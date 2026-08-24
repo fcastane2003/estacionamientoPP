@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>SRP · PINFRA</title>
+<link rel="manifest" href="/static/manifest.json">
+<meta name="theme-color" content="#1F3A68">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="icon" href="/static/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --concreto:#F7F5F6;
+    --concreto-alto:#FFFFFF;
+    --azul-oscuro:#1F3A68;
+    --azul-claro:#86ADDA;
+    --gris-azulado:#CAE1F0;
+    --asfalto:#1F3A68;
+    --acero:#5A7699;
+    --acero-claro:#9DB6D6;
+    --verde:#1E8E5A;
+    --verde-oscuro:#15693F;
+    --rojo:#C23B3B;
+    --rojo-oscuro:#96222A;
+    --ambar:#E0A030;
+    --ambar-oscuro:#B87A16;
+    --radio:18px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    height:100%; margin:0; overscroll-behavior:none; overflow:hidden;
+    background:var(--asfalto); color:var(--asfalto);
+    font-family:'Inter',system-ui,sans-serif;
+  }
+  body{
+    display:flex; flex-direction:column;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+
+  header{
+    flex:0 0 auto;
+    display:flex; align-items:center; justify-content:space-between;
+    gap:10px;
+    padding:10px 16px;
+    background:var(--azul-oscuro); color:var(--concreto);
+    border-bottom:3px solid var(--azul-claro);
+  }
+  .marca{display:flex; align-items:center; gap:10px; min-width:0;}
+  .marca img{
+    width:34px; height:34px; flex:0 0 auto;
+    border-radius:8px; background:#fff; padding:3px;
+  }
+  .marca .titulos{min-width:0; line-height:1.15;}
+  .marca .sigla{
+    font-family:'Oswald',sans-serif; font-weight:700; font-size:16px;
+    letter-spacing:.02em; white-space:nowrap;
+  }
+  .marca .nombre-largo{
+    display:block; font-size:9px; color:var(--gris-azulado); font-weight:500;
+    letter-spacing:.01em; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; max-width:64vw;
+  }
+  .estado-conexion{
+    display:flex; align-items:center; gap:6px; font-size:11px;
+    color:var(--gris-azulado); flex:0 0 auto; white-space:nowrap;
+  }
+  .punto{width:8px; height:8px; border-radius:50%; background:var(--acero-claro); transition:background .3s;}
+  .punto.ok{background:var(--verde);}
+  .punto.mal{background:var(--rojo);}
+
+  main{flex:1 1 auto; position:relative; overflow:hidden;}
+  .pantalla{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column;
+    opacity:0; pointer-events:none; transform:translateY(8px);
+    transition:opacity .28s ease, transform .28s ease;
+  }
+  .pantalla.activa{opacity:1; pointer-events:auto; transform:translateY(0);}
+
+  #pantalla-camara{background:#000;}
+  #video{flex:1; width:100%; height:100%; object-fit:cover; background:#000;}
+  .marco-visor{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    pointer-events:none;
+  }
+  .marco-visor .guia{
+    width:82%; aspect-ratio:2/1;
+    border:3px solid rgba(224,160,48,.85);
+    border-radius:14px;
+    box-shadow:0 0 0 2000px rgba(0,0,0,.35);
+  }
+  .marco-visor .guia::before{
+    content:"Encuadra la placa aqui";
+    position:absolute; bottom:-30px; left:50%; transform:translateX(-50%);
+    color:#fff; font-size:13px; font-weight:500; white-space:nowrap;
+    text-shadow:0 1px 3px rgba(0,0,0,.6);
+  }
+  .barra-inferior{
+    flex:0 0 auto;
+    padding:22px 18px calc(22px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,0));
+    display:flex; align-items:center; justify-content:center; gap:16px;
+    position:relative; z-index:2;
+  }
+  .btn-manual{
+    background:none; border:none; color:#fff; opacity:.85;
+    font-size:12px; font-weight:600; text-decoration:underline;
+    padding:10px; min-width:44px; min-height:44px;
+    cursor:pointer;
+  }
+  .btn-disparo{
+    width:76px; height:76px; border-radius:50%;
+    background:var(--ambar); border:5px solid rgba(255,255,255,.9);
+    box-shadow:0 4px 18px rgba(0,0,0,.4);
+    display:flex; align-items:center; justify-content:center;
+    transition:transform .12s ease;
+    cursor:pointer;
+  }
+  .btn-disparo:active{transform:scale(.9);}
+  .btn-disparo .interior{width:52px; height:52px; border-radius:50%; background:var(--asfalto);}
+  .espaciador-btn{width:44px;}
+
+  #overlay-captura{
+    position:absolute; inset:0; background:#fff;
+    opacity:0; pointer-events:none; z-index:5;
+  }
+  #overlay-captura.flash{animation:flash .35s ease-out;}
+  @keyframes flash{0%{opacity:.9;} 100%{opacity:0;}}
+
+  #pantalla-procesando{
+    background:var(--asfalto); color:var(--concreto);
+    align-items:center; justify-content:center; gap:18px;
+  }
+  .spinner{
+    width:46px; height:46px; border-radius:50%;
+    border:4px solid var(--acero); border-top-color:var(--ambar);
+    animation:girar 0.9s linear infinite;
+  }
+  @keyframes girar{to{transform:rotate(360deg);}}
+  #pantalla-procesando p{font-family:'Oswald',sans-serif; font-size:15px; letter-spacing:.04em; text-transform:uppercase; color:var(--acero-claro);}
+
+  .pantalla-resultado{display:flex; flex-direction:column; height:100%;}
+  .banda-barrera{
+    flex:0 0 auto; position:relative; height:130px; overflow:hidden;
+    display:flex; align-items:center; justify-content:center;
+    transition:background-color .35s ease;
+  }
+  .brazo-barrera{
+    position:absolute; left:-6%; top:50%; width:112%; height:22px;
+    background:repeating-linear-gradient(90deg, #fff 0 34px, var(--asfalto) 34px 68px);
+    border-radius:6px; box-shadow:0 3px 10px rgba(0,0,0,.25);
+    transform-origin:6% 50%;
+    transition:transform .5s cubic-bezier(.34,1.4,.5,1);
+    transform:translateY(-50%) rotate(0deg);
+  }
+  .banda-barrera.verde .brazo-barrera{transform:translateY(-50%) rotate(-38deg);}
+  .banda-barrera.ambar .brazo-barrera{transform:translateY(-50%) rotate(-18deg);}
+  .banda-barrera.rojo  .brazo-barrera{transform:translateY(-50%) rotate(0deg);}
+  .pivote{
+    position:absolute; left:4%; top:50%; transform:translate(-50%,-50%);
+    width:24px; height:24px; border-radius:50%; background:var(--asfalto);
+    border:4px solid rgba(255,255,255,.5); z-index:2;
+  }
+  .banda-barrera.verde{background:var(--verde-oscuro);}
+  .banda-barrera.ambar{background:var(--ambar-oscuro);}
+  .banda-barrera.rojo{background:var(--rojo-oscuro);}
+
+  .estado-titulo{
+    flex:0 0 auto; text-align:center; padding:22px 20px 4px;
+  }
+  .estado-titulo h1{
+    font-family:'Oswald',sans-serif; font-weight:700; font-size:38px;
+    letter-spacing:.03em; margin:0; text-transform:uppercase;
+  }
+  .banda-barrera.verde ~ .estado-titulo h1,.estado-titulo h1.verde{color:var(--verde);}
+  .estado-titulo h1.rojo{color:var(--rojo);}
+  .estado-titulo h1.ambar{color:var(--ambar-oscuro);}
+
+  .cuerpo-resultado{
+    flex:1 1 auto; overflow-y:auto;
+    padding:8px 22px 20px; display:flex; flex-direction:column; align-items:center; gap:16px;
+    background:var(--concreto);
+  }
+  .chip-placa{
+    font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:26px;
+    letter-spacing:.12em; color:var(--asfalto);
+    background:var(--concreto-alto); border:2px solid var(--acero-claro);
+    border-radius:10px; padding:10px 22px; margin-top:6px;
+  }
+  .tarjeta-colaborador{
+    width:100%; max-width:420px;
+    background:#fff; border-radius:var(--radio);
+    padding:18px 20px; box-shadow:0 2px 10px rgba(33,37,43,.08);
+  }
+  .tarjeta-colaborador .nombre{font-family:'Oswald',sans-serif; font-weight:600; font-size:20px; color:var(--asfalto);}
+  .tarjeta-colaborador .fila{
+    display:flex; justify-content:space-between; padding:7px 0;
+    border-top:1px solid #E3E1DA; font-size:14px;
+  }
+  .tarjeta-colaborador .fila span:first-child{color:var(--acero); font-weight:500;}
+  .tarjeta-colaborador .fila span:last-child{color:var(--asfalto); font-weight:600; text-align:right;}
+
+  .mensaje-simple{
+    text-align:center; color:var(--acero); font-size:15px; line-height:1.5;
+    max-width:340px;
+  }
+  .aviso-confianza{
+    display:flex; align-items:flex-start; gap:10px;
+    background:#FBF1DD; border:1px solid var(--ambar);
+    border-radius:12px; padding:12px 14px; max-width:420px; width:100%;
+    font-size:13px; color:#6B4E12; line-height:1.4;
+  }
+  .aviso-confianza b{display:block; font-size:13px; margin-bottom:2px;}
+
+  .acciones-resultado{
+    flex:0 0 auto; display:flex; gap:10px; padding:14px 18px calc(14px + env(safe-area-inset-bottom));
+    background:#fff; border-top:1px solid #E3E1DA;
+  }
+  .btn{
+    flex:1; min-height:52px; border-radius:12px; border:none;
+    font-family:'Inter',sans-serif; font-weight:700; font-size:15px;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    cursor:pointer;
+  }
+  .btn:active{transform:scale(.97);}
+  .btn-primario{background:var(--asfalto); color:#fff;}
+  .btn-secundario{background:var(--concreto-alto); color:var(--asfalto); border:2px solid var(--acero-claro);}
+  .btn-confirmar-verde{background:var(--verde); color:#fff;}
+  .btn-confirmar-rojo{background:var(--rojo); color:#fff;}
+
+  #pantalla-manual{background:var(--concreto); color:var(--asfalto); padding:26px 22px; align-items:center;}
+  #pantalla-manual h2{font-family:'Oswald',sans-serif; font-size:20px; margin:0 0 4px;}
+  #pantalla-manual p{color:var(--acero); font-size:14px; margin:0 0 18px; text-align:center;}
+  #pantalla-manual input{
+    width:100%; max-width:320px; font-family:'IBM Plex Mono',monospace;
+    font-size:22px; letter-spacing:.14em; text-align:center; text-transform:uppercase;
+    padding:16px; border-radius:12px; border:2px solid var(--acero-claro);
+    background:#fff; color:var(--asfalto); margin-bottom:16px;
+  }
+  #pantalla-manual .fila-btns{display:flex; gap:10px; width:100%; max-width:320px;}
+
+  #input-file{display:none;}
+
+  @media (prefers-reduced-motion: reduce){
+    .brazo-barrera, .pantalla, .btn{transition:none !important;}
+    .spinner{animation-duration:1.4s;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="marca">
+    <img src="/static/logo.png" alt="Logo PINFRA">
+    <div class="titulos">
+      <span class="sigla">SRP · PINFRA</span>
+      <small class="nombre-largo">Sistema de Reconocimiento de Placas</small>
+    </div>
+  </div>
+  <div class="estado-conexion"><span id="punto-conexion" class="punto"></span><span id="texto-conexion">Verificando…</span></div>
+</header>
+
+<main>
+
+  <section id="pantalla-camara" class="pantalla activa">
+    <video id="video" autoplay playsinline muted></video>
+    <div class="marco-visor"><div class="guia"></div></div>
+    <div id="overlay-captura"></div>
+    <div class="barra-inferior">
+      <button class="btn-manual" id="btn-ir-manual">Ingresar placa</button>
+      <button class="btn-disparo" id="btn-disparo" aria-label="Capturar placa"><div class="interior"></div></button>
+      <button class="btn-manual" id="btn-subir-foto">Subir foto</button>
+    </div>
+  </section>
+
+  <section id="pantalla-procesando" class="pantalla">
+    <div class="spinner"></div>
+    <p>Leyendo placa…</p>
+  </section>
+
+  <section id="pantalla-resultado" class="pantalla">
+    <div class="pantalla-resultado">
+      <div class="banda-barrera" id="banda-barrera">
+        <div class="pivote"></div>
+        <div class="brazo-barrera"></div>
+      </div>
+      <div class="estado-titulo"><h1 id="titulo-estado">—</h1></div>
+      <div class="cuerpo-resultado" id="cuerpo-resultado"></div>
+      <div class="acciones-resultado" id="acciones-resultado"></div>
+    </div>
+  </section>
+
+  <section id="pantalla-manual" class="pantalla">
+    <h2>Ingresar placa manualmente</h2>
+    <p>Usa esta opción si la cámara no puede leer la placa (dañada, muy sucia u obstruida).</p>
+    <input id="input-manual" placeholder="ABC123" maxlength="8" autocomplete="off" autocapitalize="characters">
+    <div class="fila-btns">
+      <button class="btn btn-secundario" id="btn-cancelar-manual">Cancelar</button>
+      <button class="btn btn-primario" id="btn-buscar-manual">Buscar</button>
+    </div>
+  </section>
+
+</main>
+
+<input type="file" id="input-file" accept="image/*">
+
+<script>
+(function() {
+  'use strict';
+
+  const $ = function(id) { return document.getElementById(id); };
+  const pantallas = ['pantalla-camara','pantalla-procesando','pantalla-resultado','pantalla-manual'];
+  
+  function mostrar(id) {
+    pantallas.forEach(function(p) {
+      var el = $(p);
+      if (el) {
+        el.classList.toggle('activa', p === id);
+      }
+    });
+  }
+
+  function marcarConexion(ok, texto) {
+    var punto = $('punto-conexion');
+    var textoEl = $('texto-conexion');
+    if (punto) {
+      punto.className = 'punto ' + (ok ? 'ok' : 'mal');
+    }
+    if (textoEl) {
+      textoEl.textContent = texto;
+    }
+  }
+
+  function pitido(frecuencia, duracionMs) {
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.frequency.value = frecuencia;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      osc.start();
+      osc.stop(ctx.currentTime + duracionMs / 1000);
+    } catch(e) {}
+  }
+
+  function vibrar(patron) {
+    if (navigator.vibrate) {
+      navigator.vibrate(patron);
+    }
+  }
+
+  var stream = null;
+
+  function iniciarCamara() {
+    var video = $('video');
+    if (!video) return;
+
+    navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: 'environment',
+        width: { min: 640, ideal: 1280 },
+        height: { min: 480, ideal: 720 }
+      },
+      audio: false
+    })
+    .then(function(s) {
+      stream = s;
+      video.srcObject = s;
+      return video.play();
+    })
+    .then(function() {
+      marcarConexion(true, 'Camara lista');
+      console.log('Camara iniciada correctamente');
+    })
+    .catch(function(e) {
+      console.error('Error de camara:', e);
+      marcarConexion(false, 'Sin camara');
+      
+      var mensaje = 'No se pudo acceder a la camara.\n\n';
+      if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
+        mensaje += 'Permiso denegado. Haz clic en el candado en la barra de direcciones, permite la camara y recarga la pagina.';
+      } else if (e.name === 'NotFoundError' || e.name === 'DevicesNotFoundError') {
+        mensaje += 'No se detecto ninguna camara conectada a tu dispositivo.';
+      } else if (e.name === 'NotReadableError' || e.name === 'TrackStartError') {
+        mensaje += 'La camara esta siendo usada por otra aplicacion. Cierra otras apps que usen la camara.';
+      } else {
+        mensaje += 'Error: ' + e.message;
+      }
+      
+      alert(mensaje);
+    });
+  }
+
+  function capturarFrame() {
+    var video = $('video');
+    if (!video || !video.videoWidth) {
+      return Promise.resolve(null);
+    }
+    var canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0);
+    return new Promise(function(resolve) {
+      canvas.toBlob(function(b) { resolve(b); }, 'image/jpeg', 0.88);
+    });
+  }
+
+  function volverCamara() {
+    mostrar('pantalla-camara');
+  }
+
+  function mostrarResultado(datos) {
+    var ocr = datos.ocr || {};
+    var encontrado = !!datos.colaborador_y_vehiculo;
+    var confianzaBaja = !!datos.advertencia;
+    var sinPlaca = !ocr.placa;
+
+    var estado = 'rojo';
+    if (sinPlaca) {
+      estado = 'rojo';
+    } else if (encontrado && !confianzaBaja) {
+      estado = 'verde';
+    } else if (encontrado && confianzaBaja) {
+      estado = 'ambar';
+    } else {
+      estado = 'rojo';
+    }
+
+    var banda = $('banda-barrera');
+    var titulo = $('titulo-estado');
+    var cuerpo = $('cuerpo-resultado');
+    var acciones = $('acciones-resultado');
+
+    if (banda) banda.className = 'banda-barrera ' + estado;
+    if (titulo) {
+      titulo.className = estado;
+      if (sinPlaca) {
+        titulo.textContent = 'Reintenta';
+      } else if (estado === 'verde') {
+        titulo.textContent = 'Pase';
+      } else if (estado === 'ambar') {
+        titulo.textContent = 'Verificar';
+      } else {
+        titulo.textContent = 'Alto';
+      }
+    }
+
+    if (estado === 'verde') {
+      pitido(880, 140);
+      vibrar(30);
+    } else if (estado === 'ambar') {
+      pitido(660, 160);
+      vibrar([20, 60, 20]);
+    } else {
+      pitido(220, 260);
+      vibrar([40, 80, 40, 80]);
+    }
+
+    if (cuerpo) cuerpo.innerHTML = '';
+    if (acciones) acciones.innerHTML = '';
+
+    if (sinPlaca) {
+      if (cuerpo) {
+        cuerpo.innerHTML = '<p class="mensaje-simple">No se detecto ninguna placa en la foto. Acercate mas, evita reflejos y vuelve a intentar.</p>';
+      }
+      if (acciones) {
+        acciones.innerHTML = '<button class="btn btn-primario" id="btn-reintentar">Tomar otra foto</button>';
+        var btn = $('btn-reintentar');
+        if (btn) btn.onclick = volverCamara;
+      }
+      mostrar('pantalla-resultado');
+      return;
+    }
+
+    var placaMostrada = datos.placa_usada_para_busqueda || ocr.placa || '---';
+    if (cuerpo) {
+      cuerpo.innerHTML += '<div class="chip-placa">' + placaMostrada + '</div>';
+    }
+
+    if (confianzaBaja && cuerpo) {
+      cuerpo.innerHTML += '<div class="aviso-confianza"><span>⚠️</span><div><b>Confianza baja de lectura</b>Confirma visualmente que la placa fisica coincide antes de dar paso.</div></div>';
+    }
+
+    if (encontrado) {
+      var c = datos.colaborador_y_vehiculo;
+      if (cuerpo) {
+        cuerpo.innerHTML += `
+          <div class="tarjeta-colaborador">
+            <div class="nombre">${c.nombre_completo || '—'}</div>
+            <div class="fila"><span>No. empleado</span><span>${c.no_empleado || '—'}</span></div>
+            <div class="fila"><span>Area</span><span>${c.area || '—'}</span></div>
+            <div class="fila"><span>Vehiculo</span><span>${(c.marca || '') + ' ' + (c.modelo || '')}</span></div>
+            <div class="fila"><span>Color</span><span>${c.color || '—'}</span></div>
+          </div>`;
+      }
+
+      if (confianzaBaja && acciones) {
+        acciones.innerHTML = `
+          <button class="btn btn-secundario" id="btn-no-coincide">No coincide</button>
+          <button class="btn btn-confirmar-verde" id="btn-confirmar">Confirmar y dar paso</button>`;
+        var btnNo = $('btn-no-coincide');
+        var btnSi = $('btn-confirmar');
+        if (btnNo) btnNo.onclick = volverCamara;
+        if (btnSi) {
+          btnSi.onclick = function() {
+            pitido(880, 140);
+            vibrar(30);
+            volverCamara();
+          };
+        }
+      } else if (acciones) {
+        acciones.innerHTML = '<button class="btn btn-primario" id="btn-siguiente">Siguiente vehiculo</button>';
+        var btnSig = $('btn-siguiente');
+        if (btnSig) btnSig.onclick = volverCamara;
+      }
+    } else {
+      if (cuerpo) {
+        cuerpo.innerHTML += '<p class="mensaje-simple">Esta placa no esta registrada en el sistema. Verifica identidad manualmente antes de permitir el acceso.</p>';
+      }
+      if (acciones) {
+        acciones.innerHTML = `
+          <button class="btn btn-secundario" id="btn-reintentar2">Reintentar foto</button>
+          <button class="btn btn-confirmar-rojo" id="btn-no-pase">No dar paso</button>`;
+        var btnR = $('btn-reintentar2');
+        var btnNP = $('btn-no-pase');
+        if (btnR) btnR.onclick = volverCamara;
+        if (btnNP) btnNP.onclick = volverCamara;
+      }
+    }
+
+    mostrar('pantalla-resultado');
+  }
+
+  function mostrarError(msg) {
+    var banda = $('banda-barrera');
+    var titulo = $('titulo-estado');
+    var cuerpo = $('cuerpo-resultado');
+    var acciones = $('acciones-resultado');
+
+    if (banda) banda.className = 'banda-barrera rojo';
+    if (titulo) {
+      titulo.className = 'rojo';
+      titulo.textContent = 'Error';
+    }
+    if (cuerpo) {
+      cuerpo.innerHTML = '<p class="mensaje-simple">' + msg + '</p>';
+    }
+    if (acciones) {
+      acciones.innerHTML = '<button class="btn btn-primario" id="btn-reintentar3">Reintentar</button>';
+      var btn = $('btn-reintentar3');
+      if (btn) btn.onclick = volverCamara;
+    }
+    mostrar('pantalla-resultado');
+  }
+
+  function enviarFoto(blob) {
+    if (!blob) {
+      mostrarError('No se pudo capturar la imagen. Intenta de nuevo.');
+      return;
+    }
+    mostrar('pantalla-procesando');
+    
+    var form = new FormData();
+    form.append('archivo', blob, 'placa.jpg');
+    
+    fetch('/reconocer_placa', { method: 'POST', body: form })
+      .then(function(resp) {
+        return resp.json();
+      })
+      .then(function(datos) {
+        marcarConexion(true, 'Conectado');
+        mostrarResultado(datos);
+      })
+      .catch(function(e) {
+        console.error(e);
+        marcarConexion(false, 'Sin conexion');
+        mostrarError('No se pudo conectar con el servidor. Verifica la red y vuelve a intentar.');
+      });
+  }
+
+  // Eventos
+  var btnDisparo = $('btn-disparo');
+  if (btnDisparo) {
+    btnDisparo.addEventListener('click', function() {
+      vibrar(15);
+      var overlay = $('overlay-captura');
+      if (overlay) {
+        overlay.classList.remove('flash');
+        void overlay.offsetWidth;
+        overlay.classList.add('flash');
+      }
+      capturarFrame().then(function(blob) {
+        enviarFoto(blob);
+      });
+    });
+  }
+
+  var btnManual = $('btn-ir-manual');
+  if (btnManual) {
+    btnManual.addEventListener('click', function() {
+      mostrar('pantalla-manual');
+      var input = $('input-manual');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+    });
+  }
+
+  var btnCancelarManual = $('btn-cancelar-manual');
+  if (btnCancelarManual) {
+    btnCancelarManual.addEventListener('click', volverCamara);
+  }
+
+  var btnBuscarManual = $('btn-buscar-manual');
+  if (btnBuscarManual) {
+    btnBuscarManual.addEventListener('click', function() {
+      var input = $('input-manual');
+      if (!input) return;
+      var placa = input.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!placa) return;
+      
+      mostrar('pantalla-procesando');
+      
+      fetch('/buscar_placa/' + encodeURIComponent(placa))
+        .then(function(resp) {
+          if (resp.status === 200) {
+            return resp.json().then(function(c) {
+              mostrarResultado({
+                ocr: { placa: placa, confianza: 1.0 },
+                placa_usada_para_busqueda: placa,
+                colaborador_y_vehiculo: c
+              });
+            });
+          } else {
+            mostrarResultado({ ocr: { placa: placa, confianza: 1.0 }, placa_usada_para_busqueda: placa });
+          }
+        })
+        .catch(function(e) {
+          mostrarError('No se pudo conectar con el servidor.');
+        });
+    });
+  }
+
+  // Subir foto
+  var inputFile = $('input-file');
+  var btnSubirFoto = $('btn-subir-foto');
+  
+  if (btnSubirFoto && inputFile) {
+    btnSubirFoto.addEventListener('click', function() {
+      inputFile.click();
+    });
+    
+    inputFile.addEventListener('change', function(e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        fetch(ev.target.result)
+          .then(function(r) { return r.blob(); })
+          .then(function(blob) {
+            enviarFoto(blob);
+            inputFile.value = '';
+          })
+          .catch(function(err) {
+            console.error(err);
+            mostrarError('Error al leer el archivo.');
+          });
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Service Worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/static/sw.js').catch(function() {});
+  }
+
+  // Iniciar
+  iniciarCamara();
+
+})();
+</script>
+</body>
+</html>
